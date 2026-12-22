@@ -87,3 +87,15 @@ https://docs.google.com/document/d/1lkQwKG22HN9OlRztyRUPI6WplEOEn427fnw7nk0DRCQ/
 # 檢視廣告
 
 https://colab.research.google.com/drive/1trktjoOK2tc9GdSmMHTAsQRaoHTRacfX
+
+## GitHub Actions 正式編譯與發布（#130）
+
+1. 開啟 [Actions](https://github.com/pulipulichen/Pulipuli-Blog/actions/workflows/build-deploy-pages.yml)，選擇 **Run workflow**，分支選 master。
+2. Workflow 使用既有 Docker image 及 `npm run d4.webpack-build-production`，重新建立 `lib-for-link/dist/`、驗證 JS、保留既有靜態資源，成功後才提交產物至 master。
+3. 保留 GitHub Pages 的 master / (root) 分支發布模式；Workflow 主動要求 Pages build，並比對公開資源內容。若 API 請求被拒，查看 Actions 記錄並在 Pages 既有部署工作流程手動重跑；不需要任意更改發布來源。
+4. npm 依賴目前無 lockfile，沿用 Dockerfile 的 npm install；Docker image 使用舊版 Node.js，後續應另行升級及固定依賴。
+5. Workflow 檔案變更也會觸發一次驗證，其他一般 commit 不會觸發正式編譯。
+
+### Blogger 範本更新（#129）
+
+GitHub Pages 發布資源不會自動更新 Blogger 主題。請先備份 Blogger 主題，再開啟 [範本產生器](https://pulipulichen.github.io/Pulipuli-Blog/template-builder/)，選擇 GitHub host，複製產生的範本並貼到 [Blogger 主題 HTML 編輯器](https://www.blogger.com/blogger.g?blogID=16607461#templatehtml)，儲存後檢查首頁、文章頁、手機版。Podcast 改成 YouTube 播放清單連結，基礎 CSS 放入 b:skin，以免 JS 載入失敗時完全失去樣式。
