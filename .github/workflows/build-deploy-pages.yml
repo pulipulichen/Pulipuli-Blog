@@ -19,11 +19,17 @@ jobs:
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      source_sha: ${{ steps.revision.outputs.sha }}
     steps:
       - name: Checkout master revision
         uses: actions/checkout@v4
         with:
+          ref: master
           persist-credentials: false
+      - name: Record exact source revision
+        id: revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Set up Node.js for the npm wrapper
         uses: actions/setup-node@v4
         with:
@@ -80,6 +86,8 @@ jobs:
           jq -e '.build_type == "legacy" and .source.branch == "master" and .source.path == "/"' "$RUNNER_TEMP/pages.json"
       - name: Checkout the same revision
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build.outputs.source_sha }}
       - name: Download verified bundles
         uses: actions/download-artifact@v4
         with:
