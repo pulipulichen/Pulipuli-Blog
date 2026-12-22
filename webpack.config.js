@@ -175,8 +175,7 @@ module.exports = (env, argv) => {
         {
           loader: 'less-loader?sourceMap',
           options: {
-            sourceMap: true,
-            globalVars: require('../src/styles/style.config.js')
+            sourceMap: true
           }
         }, // Step 1 要先執行這個
       ]
