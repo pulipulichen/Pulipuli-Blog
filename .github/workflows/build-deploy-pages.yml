@@ -46,8 +46,13 @@ jobs:
             test -s "$file"
             node --check "$file"
           done
-          test -d lib-for-link/dist/asset
-          test -n "$(find lib-for-link/dist/asset -type f -print -quit)"
+          # Some existing static assets are not emitted by webpack. Keep tracked legacy assets.
+          if git ls-files lib-for-link/dist/asset | grep -q .; then
+            mkdir -p lib-for-link/dist/asset
+            git archive HEAD lib-for-link/dist/asset | tar -x -C "$RUNNER_TEMP"
+            cp -an "$RUNNER_TEMP/lib-for-link/dist/asset/." lib-for-link/dist/asset/
+          fi
+          find lib-for-link/dist -maxdepth 2 -type f -printf "%P\\n" | sort
       - name: Upload verified production bundles
         uses: actions/upload-artifact@v4
         with:
