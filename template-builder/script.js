@@ -154,9 +154,7 @@ var app = {
             fetch('components/' + filename)
               .then(res => res.text())
               .then(text => {
-                if (filename.endsWith(".css")) {
-                  text = this.cleanCss(text)
-                }
+                // Preserve the original CSS inside b:skin; whitespace can be significant.
                 
                 mainTemplate = mainTemplate.split('<p:include>' + filename + '</p:include>').join(text.trim())
                 i++
