@@ -1,0 +1,96 @@
+name: Build and deploy blog assets to GitHub Pages
+
+on:
+  workflow_dispatch:
+  # Run once when the workflow is introduced or updated.
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/build-deploy-pages.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout master revision
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node.js for the npm wrapper
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare existing Docker build environment
+        run: |
+          docker compose version
+          docker compose build app
+          docker compose run --rm app node --version
+          docker compose run --rm app npm --version
+      - name: Compile production assets from scratch
+        run: |
+          sudo rm -rf lib-for-link/dist
+          npm run d4.webpack-build-production
+          sudo chown -R "$(id -u):$(id -g)" lib-for-link/dist
+      - name: Verify fresh webpack output
+        run: |
+          for bundle in vendors global-header global-footer item-header item-footer admin-tools page page-as-item page-as-article; do
+            file="lib-for-link/dist/$bundle.js"
+            test -s "$file"
+            node --check "$file"
+          done
+          test -d lib-for-link/dist/asset
+          test -n "$(find lib-for-link/dist/asset -type f -print -quit)"
+      - name: Stage existing site paths and new assets
+        run: |
+          site="$RUNNER_TEMP/pages-site"
+          mkdir -p "$site"
+          git archive HEAD | tar -x -C "$site"
+          rm -rf "$site/.github" "$site/lib-for-link/dist"
+          cp -a lib-for-link/dist "$site/lib-for-link/dist"
+          touch "$site/.nojekyll"
+          test -s "$site/index.html"
+          test -s "$site/template-builder/index.html"
+          test -s "$site/lib-for-link/dist/global-header.js"
+      - name: Upload complete Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/pages-site
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure existing GitHub Pages site
+        uses: actions/configure-pages@v5
+      - name: Deploy verified artifact
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify published asset URLs
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          test -n "$PAGE_URL"
+          for bundle in vendors global-header global-footer item-header item-footer; do
+            curl --fail --silent --show-error --location --retry 5 --retry-all-errors \
+              "${PAGE_URL%/}/lib-for-link/dist/$bundle.js" -o "$RUNNER_TEMP/$bundle.js"
+            test -s "$RUNNER_TEMP/$bundle.js"
+            node --check "$RUNNER_TEMP/$bundle.js"
+          done
